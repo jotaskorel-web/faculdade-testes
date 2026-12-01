@@ -1,39 +1,24 @@
 /*
- * Valor em reais por extenso.
+ * Valor em reais por extenso (ate R$ 99999999,99).
  *
- * Enunciado: ler um valor de no maximo R$ 99999999,99 e escreve-lo
- * por extenso, usando funcoes, vetores e strings.
- *
- * Caminho (e o que a funcao extenso999, sozinha, ainda nao resolve):
+ * Padrao da prova: a string comeca vazia (dest[0] = '\0') e cada
+ * palavra entra com strcpy (a primeira) ou strcat (as seguintes).
  *
  *   99 . 027 . 312 , 45
- *   |     |     |    |
- *   |     |     |    centavos (0 a 99) -> a mesma funcao do grupo
- *   |     |     unidades (0 a 999)
- *   |     milhares (0 a 999) + a palavra "mil"
- *   milhoes (0 a 99) + "milhao" ou "milhoes"
+ *   milhoes | mil | unidades | centavos
  *
- * 1. Os vetores guardam as palavras. O indice e o proprio numero:
- *    unidades[21] nao existe; 21 = dezenas[2] + unidades[1] = "vinte e um".
- *    De 0 a 19 a palavra e unica, por isso unidades tem 20 posicoes.
- * 2. extenso999 escreve UM grupo de 0 a 999 dentro de uma string.
- * 3. valor_por_extenso quebra o valor com / e % e chama extenso999
- *    tres vezes (milhoes, mil, unidades). Centavos sao so mais um grupo.
- * 4. copia grava o texto andando com ponteiros. strcat faria o mesmo,
- *    mas esconderia o ponteiro que a prova pede para voce enxergar.
+ * extenso999 concatena um grupo de 0 a 999.
+ * valor_por_extenso quebra o numero com / e % e junta as classes com strcat.
  *
- * Entrada aceita (uma linha):
- *   1234,56     1234.56     1234     R$ 10,50
- *   1.234,56    1.000       99.999.999,99
- * O ponto so e centavo quando nao ha virgula e sobram 1 ou 2 digitos
- * (10.50). Com 3 digitos (1.000) ou com varios pontos, ele e milhar.
+ * Entrada: 1234,56  1234.56  1234  R$ 10,50  1.234,56  99.999.999,99
  */
 
 #include <stdio.h>
+#include <string.h>
 
 /* Indice 0 fica vazio: o numero 0 nao tem palavra, e "zero" so aparece
    quando o valor inteiro e os centavos sao 0. */
-const char unidades[20][20] = {
+char unidades[20][20] = {
     "", "um", "dois", "três", "quatro",
     "cinco", "seis", "sete", "oito", "nove",
     "dez", "onze", "doze", "treze", "quatorze",
@@ -42,7 +27,7 @@ const char unidades[20][20] = {
 
 /* dezenas[2] == "vinte". Nao existe dezena para 0 e 1:
    0 nao e escrito, e 10..19 ja estao em unidades. */
-const char dezenas[10][20] = {
+char dezenas[10][20] = {
     "", "", "vinte", "trinta", "quarenta",
     "cinquenta", "sessenta", "setenta", "oitenta", "noventa"
 };
@@ -50,171 +35,141 @@ const char dezenas[10][20] = {
 /* centenas[1] e "cento", nao "cem".
    "cem" so vale para o grupo exato 100 (cem, cem mil, cem milhoes).
    101 ja e "cento e um". */
-const char centenas[10][20] = {
+char centenas[10][20] = {
     "", "cento", "duzentos", "trezentos", "quatrocentos",
     "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"
 };
 
 /*
- * Copia origem para onde destino aponta.
- * destino e origem sao ponteiros: cada ++ anda um char.
- * No fim grava '\0' e devolve o ponteiro dessa posicao, para a
- * proxima palavra continuar exatamente depois desta.
- *
- * char destino[] no parametro e a mesma coisa que char *destino.
- * O vetor da main "decai" para o endereco do primeiro caractere.
+ * Cola em dest o grupo n (1 a 999), com strcat.
+ * Quem chama zera antes: dest[0] = '\0'. Sem esse zero, strcat
+ * nao sabe onde a string termina.
+ * 251 fica: "duzentos" + " e " + "cinquenta" + " e " + "um".
  */
-char *copia(char *destino, const char *origem) {
-    while (*origem != '\0') {
-        *destino = *origem;
-        destino++;
-        origem++;
-    }
-    *destino = '\0';
-    return destino;
-}
-
-/*
- * Escreve n (0 a 999) em dest, sempre comecando do zero da string.
- * dest[0] = '\0' apaga o que havia: quem junta os pedacos e a outra funcao.
- * Devolve o ponteiro do '\0' final.
- */
-char *extenso999(int n, char *dest) {
+void extenso999(int n, char dest[]) {
     int centena, resto, dezena, unidade;
-    char *fim;
 
-    dest[0] = '\0';
-    fim = dest;
     if (n <= 0 || n > 999) {
-        return fim;
+        return;
     }
 
     centena = n / 100;
     resto = n % 100;
 
     if (centena == 1 && resto == 0) {
-        fim = copia(fim, "cem");
+        strcat(dest, "cem");
     } else if (centena > 0) {
-        fim = copia(fim, centenas[centena]);
+        strcat(dest, centenas[centena]);
     }
 
-    /* "e" entre a centena e o que sobrou: duzentos e trinta, cento e um.
-       Centena redonda (200, 300...) nao leva "e". */
+    /* "e" entre a centena e o resto: "duzentos e trinta", "cento e um". */
     if (centena > 0 && resto > 0) {
-        fim = copia(fim, " e ");
+        strcat(dest, " e ");
     }
 
     if (resto >= 1 && resto <= 19) {
-        fim = copia(fim, unidades[resto]);
+        strcat(dest, unidades[resto]);
     } else if (resto >= 20) {
         dezena = resto / 10;
         unidade = resto % 10;
-        fim = copia(fim, dezenas[dezena]);
+        strcat(dest, dezenas[dezena]);
         if (unidade > 0) {
-            fim = copia(fim, " e ");
-            fim = copia(fim, unidades[unidade]);
+            strcat(dest, " e ");
+            strcat(dest, unidades[unidade]);
         }
     }
-
-    return fim;
 }
 
 /*
- * Monta o valor completo em dest.
- * reais cabe em int: 99999999 < 2147483647.
- *
- * O "e" entre classes (milhao, mil, unidades) so entra antes da
- * ULTIMA classe, e so se ela for menor que 100 ou centena redonda:
- *   1001      mil e um
- *   1100      mil e cem
- *   1101      mil cento e um
- *   1234      mil duzentos e trinta e quatro
- *   1200300   um milhao duzentos mil e trezentos
- * "mil" nao leva "um" na frente. "um milhao" leva, porque milhao varia.
- * 1 real e singular. 1000001 reais continua no plural: "um milhao e um reais".
- * Milhao exato pede "de": "um milhao de reais".
+ * Junta as classes em dest usando strcat.
+ * O "e" entre classes so entra antes da ultima, e so se ela
+ * for menor que 100 ou centena redonda:
+ *   1100 = "mil e cem"     1101 = "mil cento e um"
+ * 1000 e "mil" (sem "um"). 1 real e singular.
+ * Milhao exato: "um milhao de reais".
  */
-void valor_por_extenso(int reais, int centavos, char *dest) {
-    char blocos[3][80];
-    char bloco_cent[80];
-    int valores[3];
-    int nb, i;
-    int milhoes, milhares, unidades;
-    char *fim;
-    char *fim_bloco;
-
-    dest[0] = '\0';
-    fim = dest;
+void valor_por_extenso(int reais, int centavos, char dest[]) {
+    char parte[3][80];
+    char cent[80];
+    int valor[3];
+    int n, i;
+    int milhoes, milhares, uni;
 
     if (reais == 0 && centavos == 0) {
-        copia(dest, "zero reais");
+        strcpy(dest, "zero reais");
         return;
     }
 
+    dest[0] = '\0';
+
     if (reais > 0) {
-        nb = 0;
+        n = 0;
         milhoes = reais / 1000000;
         milhares = (reais / 1000) % 1000;
-        unidades = reais % 1000;
+        uni = reais % 1000;
 
         if (milhoes > 0) {
-            fim_bloco = extenso999(milhoes, blocos[nb]);
+            parte[n][0] = '\0';
+            extenso999(milhoes, parte[n]);
             if (milhoes == 1) {
-                copia(fim_bloco, " milhão");
+                strcat(parte[n], " milhão");
             } else {
-                copia(fim_bloco, " milhões");
+                strcat(parte[n], " milhões");
             }
-            valores[nb] = milhoes;
-            nb++;
+            valor[n] = milhoes;
+            n++;
         }
 
         if (milhares > 0) {
+            parte[n][0] = '\0';
             if (milhares == 1) {
-                copia(blocos[nb], "mil");
+                strcpy(parte[n], "mil");
             } else {
-                fim_bloco = extenso999(milhares, blocos[nb]);
-                copia(fim_bloco, " mil");
+                extenso999(milhares, parte[n]);
+                strcat(parte[n], " mil");
             }
-            valores[nb] = milhares;
-            nb++;
+            valor[n] = milhares;
+            n++;
         }
 
-        if (unidades > 0) {
-            extenso999(unidades, blocos[nb]);
-            valores[nb] = unidades;
-            nb++;
+        if (uni > 0) {
+            parte[n][0] = '\0';
+            extenso999(uni, parte[n]);
+            valor[n] = uni;
+            n++;
         }
 
-        for (i = 0; i < nb; i++) {
+        for (i = 0; i < n; i++) {
             if (i > 0) {
-                if (i == nb - 1 && (valores[i] < 100 || valores[i] % 100 == 0)) {
-                    fim = copia(fim, " e ");
+                if (i == n - 1 && (valor[i] < 100 || valor[i] % 100 == 0)) {
+                    strcat(dest, " e ");
                 } else {
-                    fim = copia(fim, " ");
+                    strcat(dest, " ");
                 }
             }
-            fim = copia(fim, blocos[i]);
+            strcat(dest, parte[i]);
         }
 
         if (reais % 1000000 == 0) {
-            fim = copia(fim, " de reais");
+            strcat(dest, " de reais");
         } else if (reais == 1) {
-            fim = copia(fim, " real");
+            strcat(dest, " real");
         } else {
-            fim = copia(fim, " reais");
+            strcat(dest, " reais");
         }
     }
 
     if (centavos > 0) {
+        cent[0] = '\0';
+        extenso999(centavos, cent);
         if (reais > 0) {
-            fim = copia(fim, " e ");
+            strcat(dest, " e ");
         }
-        extenso999(centavos, bloco_cent);
-        fim = copia(fim, bloco_cent);
+        strcat(dest, cent);
         if (centavos == 1) {
-            copia(fim, " centavo");
+            strcat(dest, " centavo");
         } else {
-            copia(fim, " centavos");
+            strcat(dest, " centavos");
         }
     }
 }
